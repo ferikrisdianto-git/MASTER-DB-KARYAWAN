@@ -427,7 +427,7 @@
       .overlay { padding: 0; align-items: flex-end; }
     }
   </style>
-<script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
+</head>
 <body>
   <header class="app-header">
     <div class="header-inner">
@@ -477,6 +477,17 @@
         <div class="kpi-label">Total Gaji Dasar</div>
         <div id="kpiGaji" class="kpi-value mono">Rp 0</div>
         <div class="kpi-sub">Akumulasi data tampil</div>
+      </div>
+    </section>
+
+    <section id="sheetBar" class="banner info" style="justify-content:space-between;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span>Sheet Induk Aktif:</span>
+        <strong id="activeSheetLabel">-</strong>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <label for="selectSheetTab" style="font-size:12px;font-weight:600;">Pindah Tab:</label>
+        <select id="selectSheetTab" class="select" style="width:auto;min-width:160px;min-height:34px;padding:4px 10px;"></select>
       </div>
     </section>
 
@@ -800,10 +811,14 @@
 
       const CACHE_KEY = 'db_karyawan_cache_v1';
       const API_OVERRIDE_KEY = 'db_karyawan_api_override';
+      const SHEET_NAME_KEY = 'db_karyawan_sheet_name';
 
       var state = {
         employees: [],
         filtered: [],
+        headers: [],
+        sheets: [],
+        sheetName: localStorage.getItem(SHEET_NAME_KEY) || '',
         selected: null,
         editMode: false,
         editingOriginalId: '',
@@ -882,15 +897,38 @@
           .replace(/'/g, '&#39;');
       }
 
+      function getEmpField(emp, candidates) {
+        if (!emp) return '';
+        for (var i = 0; i < candidates.length; i++) {
+          var key = candidates[i];
+          if (emp[key] !== undefined && String(emp[key]).trim() !== '') {
+            return String(emp[key]);
+          }
+        }
+        var keys = Object.keys(emp);
+        for (var j = 0; j < candidates.length; j++) {
+          var targetUpper = candidates[j].toUpperCase();
+          for (var k = 0; k < keys.length; k++) {
+            if (keys[k].trim().toUpperCase() === targetUpper && String(emp[keys[k]]).trim() !== '') {
+              return String(emp[keys[k]]);
+            }
+          }
+        }
+        return '';
+      }
+
       // Panggil Google Apps Script via fetch POST Content-Type: text/plain (tanpa preflight CORS)
       async function callApi(action, payload) {
         var url = getApiUrl();
         if (!isApiConfigured()) {
           throw new Error('URL Web App Apps Script (/exec) belum dikonfigurasi.');
         }
-        var bodyObj = Object.assign({ action: action }, payload || {});
+        var base = { action: action };
+        if (state.sheetName) base.sheetName = state.sheetName;
+        var bodyObj = Object.assign(base, payload || {});
         var res = await fetch(url, {
           method: 'POST',
+          redirect: 'follow',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(bodyObj)
         });
@@ -1117,6 +1155,38 @@
           html += '</div>';
         });
 
+        var knownKeys = {
+          _rowIndex: true, NO: true, NAMA: true, USER_ID_KARYAWAN: true,
+          'ID FINGERSPOT IO': true, 'NO.KTP': true, 'JENIS KELAMIN': true,
+          'KOTA KELAHIRAN': true, 'TGL LAHIR': true, 'USIA SEKARANG': true,
+          'STATUS PERNIKAHAN': true, PENDIDIKAN: true, 'JENJANG PENDIDIKAN': true,
+          ALAMAT: true, JABATAN: true, DIVISI: true, KEAHLIAN: true, GOL: true,
+          'STATUS KARYAWAN': true, linkfoto: true, 'NO HP': true, EMAIL: true,
+          'TGL MULAI KERJA': true, 'TGL AKHIR KONTRAK KERJA / PENDAFTARAN BPJS': true,
+          TANGGAL_RESIGN: true, 'LAMA BEKERJA HINGGA KINI': true, 'BOBOT LAMA KERJA': true,
+          'GAJI DASAR': true, 'BESAR GAJI HARIAN': true, 'GAJI SAAT INI': true,
+          THR: true, 'STATUS TUNJANGAN BBM': true, 'TUNJANGAN BBM': true,
+          'TUNJANGAN MAKAN': true, 'BESARAN TPD (TUNJANGAN PERJALANAN DINAS)': true,
+          'UMR KABUPATEN MALANG': true, 'SIMULASI REALISASI SALARY 75%': true,
+          'SIMULASI TUNJANGAN': true, 'CV BPJS TK': true, 'NOMOR BPJS': true,
+          'TGL PENDAFTARAN BPJS TK': true, 'RIWAYAT KARIR': true, 'CATATAN SIKAP': true,
+          'RIWAYAT KESEHATAN': true, 'STATUS UMROH': true, 'ATASAN LANGSUNG': true,
+          PASSWORD: true
+        };
+        var extraKeys = Object.keys(emp).filter(function (k) {
+          return !knownKeys[k] && k.indexOf('__COL_') !== 0 && String(emp[k] || '').trim() !== '';
+        });
+        if (extraKeys.length > 0) {
+          html += '<div class="section-title">Kolom Tambahan Spreadsheet</div><div class="detail-grid">';
+          extraKeys.forEach(function (k) {
+            html += '<div>' +
+              '<div class="detail-item-label">' + escapeHtml(k) + '</div>' +
+              '<div class="detail-item-val">' + escapeHtml(emp[k]) + '</div>' +
+            '</div>';
+          });
+          html += '</div>';
+        }
+
         $('detailBody').innerHTML = html;
         $('detailOverlay').classList.add('open');
       }
@@ -1162,6 +1232,27 @@
         state.confirmCallback = null;
       }
 
+      function renderSheetBar() {
+        var bar = $('sheetBar');
+        var sel = $('selectSheetTab');
+        if (!state.sheets || state.sheets.length === 0) {
+          bar.classList.remove('show');
+          return;
+        }
+        bar.classList.add('show');
+        $('activeSheetLabel').textContent = state.sheetName || state.sheets[0];
+        sel.innerHTML = '';
+        state.sheets.forEach(function (name) {
+          var opt = document.createElement('option');
+          opt.value = name;
+          opt.textContent = name;
+          sel.appendChild(opt);
+        });
+        if (state.sheetName && state.sheets.indexOf(state.sheetName) !== -1) {
+          sel.value = state.sheetName;
+        }
+      }
+
       async function loadEmployees() {
         setError('');
         $('apiBanner').classList.toggle('show', !isApiConfigured());
@@ -1187,10 +1278,17 @@
         try {
           var res = await callApi('list');
           state.employees = Array.isArray(res.data) ? res.data : [];
+          state.headers = Array.isArray(res.headers) ? res.headers : [];
+          state.sheets = Array.isArray(res.sheets) ? res.sheets : [];
+          if (res.sheetName) {
+            state.sheetName = res.sheetName;
+            localStorage.setItem(SHEET_NAME_KEY, res.sheetName);
+          }
+          renderSheetBar();
           localStorage.setItem(CACHE_KEY, JSON.stringify(state.employees));
           populateFilters();
           applyFilters();
-          showToast('Data berhasil disinkronkan (' + state.employees.length + ' karyawan).');
+          showToast('Menampilkan ' + state.employees.length + ' karyawan dari tab "' + (state.sheetName || 'utama') + '".');
         } catch (err) {
           setError(err.message);
           var cached = localStorage.getItem(CACHE_KEY);
@@ -1316,6 +1414,11 @@
       });
 
       $('btnSync').addEventListener('click', loadEmployees);
+      $('selectSheetTab').addEventListener('change', function (e) {
+        state.sheetName = e.target.value;
+        localStorage.setItem(SHEET_NAME_KEY, state.sheetName);
+        loadEmployees();
+      });
 
       function openApiModal() {
         $('inputApiUrl').value = isApiConfigured() ? getApiUrl() : '';
