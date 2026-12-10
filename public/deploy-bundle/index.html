@@ -1,0 +1,1400 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Database Karyawan — Portal SDM</title>
+  <meta name="description" content="Aplikasi PWA Database Karyawan terhubung dengan Google Sheets dan Google Apps Script." />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="DB Karyawan" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-soft: #64748b;
+      --accent: #0f766e;
+      --accent-hover: #115e59;
+      --accent-soft: #f0fdfa;
+      --accent-border: #99f6e4;
+      --ok: #15803d;
+      --ok-bg: #f0fdf4;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --err: #b91c1c;
+      --err-bg: #fef2f2;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--accent);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .btn:hover { background: var(--surface-alt); }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-danger {
+      background: var(--err-bg);
+      border-color: #fecaca;
+      color: var(--err);
+    }
+    .btn-danger:hover { background: #fee2e2; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px;
+      padding-bottom: 84px;
+    }
+    .banner {
+      display: none;
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .banner.show { display: flex; }
+    .banner.warn { background: var(--warn-bg); border-color: #fde68a; color: var(--warn); }
+    .banner.err { background: var(--err-bg); border-color: #fecaca; color: var(--err); }
+    .banner.info { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-soft);
+      font-weight: 500;
+    }
+    .kpi-value {
+      margin-top: 4px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .kpi-sub {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 16px;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr 1fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+    .input, .select, .textarea {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--accent);
+    }
+    .textarea { min-height: 76px; resize: vertical; }
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 860px;
+    }
+    th, td {
+      text-align: left;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-soft);
+      background: var(--surface-alt);
+      white-space: nowrap;
+    }
+    tbody tr {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    tbody tr:hover { background: #f8fafc; }
+    tbody tr:last-child td { border-bottom: none; }
+    .num-col { text-align: right; white-space: nowrap; }
+    .emp-cell {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .emp-name { font-weight: 600; color: var(--text); }
+    .emp-meta { font-size: 12px; color: var(--text-soft); }
+    .status-text {
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .status-aktif { color: var(--ok); }
+    .status-non { color: var(--err); }
+    .mobile-list {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mobile-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .mobile-card:active { background: var(--surface-alt); }
+    .empty-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+    /* Modal & Drawer */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .overlay.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 780px;
+      max-height: 90vh;
+      background: var(--surface);
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-sm { max-width: 480px; }
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .modal-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0;
+    }
+    .modal-body {
+      padding: 20px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .modal-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: var(--surface);
+    }
+    .detail-hero {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .detail-avatar {
+      width: 72px;
+      height: 72px;
+      font-size: 22px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 18px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 18px;
+    }
+    .detail-item-label {
+      font-size: 11px;
+      color: var(--text-soft);
+      font-weight: 500;
+    }
+    .detail-item-val {
+      font-size: 13px;
+      color: var(--text);
+      font-weight: 500;
+      word-break: break-word;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .form-field { display: flex; flex-direction: column; gap: 4px; }
+    .form-field.full { grid-column: 1 / -1; }
+    .form-label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 70;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      display: none;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+    .toast.show { display: block; }
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .toolbar { grid-template-columns: 1fr 1fr; }
+      .toolbar .search-box { grid-column: 1 / -1; }
+    }
+    @media (max-width: 640px) {
+      .table-wrap { display: none; }
+      .mobile-list { display: flex; }
+      .detail-grid, .form-grid { grid-template-columns: 1fr; }
+      .modal { max-height: 94vh; border-radius: 16px 16px 0 0; }
+      .overlay { padding: 0; align-items: flex-end; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark">DK</div>
+        <div class="brand-title">Database Karyawan</div>
+      </div>
+      <div class="header-actions">
+        <button id="btnInstall" class="btn" style="display:none;" type="button">Pasang Aplikasi</button>
+        <button id="btnSetupUrl" class="btn" type="button">Pengaturan API</button>
+        <button id="btnSync" class="btn" type="button">Muat Ulang</button>
+        <button id="btnTambah" class="btn btn-primary" type="button">+ Tambah Karyawan</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="offlineBanner" class="banner warn">
+      <span>Mode Luring — Menampilkan salinan data terakhir yang tersimpan di perangkat.</span>
+    </div>
+    <div id="apiBanner" class="banner info">
+      <div>
+        <strong>URL Web App Apps Script belum diisi.</strong>
+        <span>Tempel URL <code>/exec</code> di konstanta <code>API</code> pada <code>index.html</code> atau isi sementara melalui Pengaturan API.</span>
+      </div>
+      <button id="btnBukaApiDariBanner" class="btn" type="button">Isi URL API</button>
+    </div>
+    <div id="errorBanner" class="banner err"></div>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Karyawan</div>
+        <div id="kpiTotal" class="kpi-value mono">0</div>
+        <div id="kpiFiltered" class="kpi-sub">Memuat data...</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Karyawan Aktif</div>
+        <div id="kpiAktif" class="kpi-value mono">0</div>
+        <div class="kpi-sub">Status kerja berjalan</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Manager &amp; Co.Leader</div>
+        <div id="kpiPimpinan" class="kpi-value mono">0</div>
+        <div class="kpi-sub">Struktur pimpinan unit</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Gaji Dasar</div>
+        <div id="kpiGaji" class="kpi-value mono">Rp 0</div>
+        <div class="kpi-sub">Akumulasi data tampil</div>
+      </div>
+    </section>
+
+    <section class="toolbar">
+      <input id="inputCari" class="input search-box" type="search" placeholder="Cari nama, ID karyawan, jabatan, divisi, atau keahlian..." />
+      <select id="filterDivisi" class="select">
+        <option value="">Semua Divisi</option>
+      </select>
+      <select id="filterGol" class="select">
+        <option value="">Semua Golongan</option>
+      </select>
+      <select id="filterStatus" class="select">
+        <option value="">Semua Status</option>
+      </select>
+      <button id="btnResetFilter" class="btn" type="button">Reset</button>
+    </section>
+
+    <section class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Karyawan</th>
+            <th>Divisi &amp; Jabatan</th>
+            <th>Gol</th>
+            <th>Lama Kerja</th>
+            <th class="num-col">Gaji Dasar</th>
+            <th class="num-col">Gaji Saat Ini</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </section>
+
+    <section id="mobileList" class="mobile-list"></section>
+
+    <div id="emptyBox" class="empty-box" style="display:none;">
+      <div style="font-weight:600; margin-bottom:6px;">Belum ada data karyawan yang cocok</div>
+      <div style="font-size:13px; margin-bottom:14px;">Ubah kata kunci pencarian atau muat ulang dari Spreadsheet Induk.</div>
+      <button id="btnResetKosong" class="btn" type="button">Tampilkan Semua Data</button>
+    </div>
+  </main>
+
+  <!-- Modal Detail Karyawan -->
+  <div id="detailOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="detailTitle" class="modal-title">Detail Karyawan</h2>
+        <button id="btnTutupDetail" class="btn" type="button">Tutup</button>
+      </div>
+      <div id="detailBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="btnHapusDetail" class="btn btn-danger" type="button">Hapus Data</button>
+        <button id="btnEditDetail" class="btn btn-primary" type="button">Edit Karyawan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Form Tambah / Edit Karyawan -->
+  <div id="formOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="formTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="formTitle" class="modal-title">Tambah Karyawan</h2>
+        <button id="btnTutupForm" class="btn" type="button">Batal</button>
+      </div>
+      <form id="empForm" class="modal-body">
+        <div class="section-title" style="margin-top:0;">Identitas &amp; Kepegawaian</div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label class="form-label" for="f_NAMA">Nama Lengkap *</label>
+            <input id="f_NAMA" name="NAMA" class="input" required />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_USER_ID_KARYAWAN">User ID Karyawan</label>
+            <input id="f_USER_ID_KARYAWAN" name="USER_ID_KARYAWAN" class="input mono" placeholder="Otomatis jika kosong" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_ID_FINGERSPOT">ID Fingerspot IO</label>
+            <input id="f_ID_FINGERSPOT" name="ID FINGERSPOT IO" class="input mono" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_NO_KTP">No. KTP</label>
+            <input id="f_NO_KTP" name="NO.KTP" class="input mono" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_JENIS_KELAMIN">Jenis Kelamin</label>
+            <select id="f_JENIS_KELAMIN" name="JENIS KELAMIN" class="select">
+              <option value="Laki - Laki">Laki - Laki</option>
+              <option value="Perempuan">Perempuan</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_STATUS_PERNIKAHAN">Status Pernikahan</label>
+            <select id="f_STATUS_PERNIKAHAN" name="STATUS PERNIKAHAN" class="select">
+              <option value="BELUM MENIKAH">BELUM MENIKAH</option>
+              <option value="MENIKAH">MENIKAH</option>
+              <option value="DUDA">DUDA</option>
+              <option value="JANDA">JANDA</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_KOTA_KELAHIRAN">Kota Kelahiran</label>
+            <input id="f_KOTA_KELAHIRAN" name="KOTA KELAHIRAN" class="input" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_TGL_LAHIR">Tanggal Lahir</label>
+            <input id="f_TGL_LAHIR" name="TGL LAHIR" type="date" class="input mono" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_PENDIDIKAN">Pendidikan</label>
+            <input id="f_PENDIDIKAN" name="PENDIDIKAN" class="input" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_JENJANG">Jenjang Pendidikan</label>
+            <input id="f_JENJANG" name="JENJANG PENDIDIKAN" class="input" placeholder="SMK / D3 / S1 / S2" />
+          </div>
+          <div class="form-field full">
+            <label class="form-label" for="f_ALAMAT">Alamat Lengkap</label>
+            <input id="f_ALAMAT" name="ALAMAT" class="input" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_JABATAN">Jabatan</label>
+            <input id="f_JABATAN" name="JABATAN" class="input" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_DIVISI">Divisi</label>
+            <input id="f_DIVISI" name="DIVISI" class="input" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_GOL">Golongan (GOL)</label>
+            <input id="f_GOL" name="GOL" class="input mono" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_STATUS_KARYAWAN">Status Karyawan</label>
+            <select id="f_STATUS_KARYAWAN" name="STATUS KARYAWAN" class="select">
+              <option value="AKTIF">AKTIF</option>
+              <option value="NON AKTIF">NON AKTIF</option>
+              <option value="RESIGN">RESIGN</option>
+              <option value="MAGANG">MAGANG</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_ATASAN">Atasan Langsung</label>
+            <input id="f_ATASAN" name="ATASAN LANGSUNG" class="input" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_KEAHLIAN">Keahlian</label>
+            <input id="f_KEAHLIAN" name="KEAHLIAN" class="input" />
+          </div>
+        </div>
+
+        <div class="section-title">Kontak, Foto &amp; Masa Kerja</div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label class="form-label" for="f_NO_HP">No. HP / WhatsApp</label>
+            <input id="f_NO_HP" name="NO HP" class="input mono" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_EMAIL">Email</label>
+            <input id="f_EMAIL" name="EMAIL" type="email" class="input" />
+          </div>
+          <div class="form-field full">
+            <label class="form-label" for="f_linkfoto">Tautan Foto Google Drive</label>
+            <input id="f_linkfoto" name="linkfoto" class="input" placeholder="https://drive.google.com/file/d/..." />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_TGL_MULAI">Tanggal Mulai Kerja</label>
+            <input id="f_TGL_MULAI" name="TGL MULAI KERJA" type="date" class="input mono" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_TGL_AKHIR">Akhir Kontrak / Daftar BPJS</label>
+            <input id="f_TGL_AKHIR" name="TGL AKHIR KONTRAK KERJA / PENDAFTARAN BPJS" type="date" class="input mono" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_TGL_RESIGN">Tanggal Resign</label>
+            <input id="f_TGL_RESIGN" name="TANGGAL_RESIGN" type="date" class="input mono" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_LAMA_KERJA">Lama Bekerja Hingga Kini</label>
+            <input id="f_LAMA_KERJA" name="LAMA BEKERJA HINGGA KINI" class="input" />
+          </div>
+        </div>
+
+        <div class="section-title">Penggajian, Tunjangan &amp; BPJS TK</div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label class="form-label" for="f_GAJI_DASAR">Gaji Dasar</label>
+            <input id="f_GAJI_DASAR" name="GAJI DASAR" class="input mono" placeholder="Rp 3.000.000" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_GAJI_HARIAN">Besar Gaji Harian</label>
+            <input id="f_GAJI_HARIAN" name="BESAR GAJI HARIAN" class="input mono" placeholder="Rp 75.000" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_GAJI_SAAT_INI">Gaji Saat Ini</label>
+            <input id="f_GAJI_SAAT_INI" name="GAJI SAAT INI" class="input mono" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_THR">THR</label>
+            <input id="f_THR" name="THR" class="input" placeholder="1 x Gaji Bulanan" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_STATUS_BBM">Status Tunjangan BBM</label>
+            <select id="f_STATUS_BBM" name="STATUS TUNJANGAN BBM" class="select">
+              <option value="NON AKTIF">NON AKTIF</option>
+              <option value="AKTIF">AKTIF</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_TUNJ_BBM">Tunjangan BBM</label>
+            <input id="f_TUNJ_BBM" name="TUNJANGAN BBM" class="input mono" placeholder="Rp 0" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_TUNJ_MAKAN">Tunjangan Makan</label>
+            <input id="f_TUNJ_MAKAN" name="TUNJANGAN MAKAN" class="input mono" placeholder="Rp 0" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_TPD">Besaran TPD</label>
+            <input id="f_TPD" name="BESARAN TPD (TUNJANGAN PERJALANAN DINAS)" class="input mono" placeholder="Rp 150.000" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_CV_BPJS">CV BPJS TK</label>
+            <input id="f_CV_BPJS" name="CV BPJS TK" class="input" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_NO_BPJS">Nomor BPJS</label>
+            <input id="f_NO_BPJS" name="NOMOR BPJS" class="input mono" />
+          </div>
+        </div>
+
+        <div class="section-title">Riwayat Karir, Sikap &amp; Kesehatan</div>
+        <div class="form-grid">
+          <div class="form-field full">
+            <label class="form-label" for="f_RIWAYAT_KARIR">Riwayat Karir</label>
+            <textarea id="f_RIWAYAT_KARIR" name="RIWAYAT KARIR" class="textarea"></textarea>
+          </div>
+          <div class="form-field full">
+            <label class="form-label" for="f_CATATAN_SIKAP">Catatan Sikap</label>
+            <textarea id="f_CATATAN_SIKAP" name="CATATAN SIKAP" class="textarea"></textarea>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_KESEHATAN">Riwayat Kesehatan</label>
+            <input id="f_KESEHATAN" name="RIWAYAT KESEHATAN" class="input" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f_UMROH">Status Umroh</label>
+            <input id="f_UMROH" name="STATUS UMROH" class="input" />
+          </div>
+        </div>
+      </form>
+      <div class="modal-footer">
+        <button id="btnBatalForm" class="btn" type="button">Batal</button>
+        <button id="btnSimpanForm" class="btn btn-primary" type="submit" form="empForm">Simpan ke Spreadsheet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Pengaturan URL API -->
+  <div id="apiOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="apiModalTitle" class="modal-title">Pengaturan URL Web App</h2>
+        <button id="btnTutupApi" class="btn" type="button">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-top:0; color:var(--text-muted); font-size:13px;">
+          Masukkan URL deployment Web App Google Apps Script yang berakhiran <code>/exec</code>.
+          Untuk pemasangan permanen di GitHub Pages, isi langsung konstanta <code>API</code> di dalam <code>index.html</code>.
+        </p>
+        <div class="form-field">
+          <label class="form-label" for="inputApiUrl">URL /exec Apps Script</label>
+          <input id="inputApiUrl" class="input mono" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnResetApi" class="btn" type="button">Gunakan Default</button>
+        <button id="btnSimpanApi" class="btn btn-primary" type="button">Simpan &amp; Muat Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi -->
+  <div id="confirmOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="confirmTitle" class="modal-title">Konfirmasi Perubahan</h2>
+      </div>
+      <div id="confirmMsg" class="modal-body" style="font-size:14px; color:var(--text-muted);"></div>
+      <div class="modal-footer">
+        <button id="btnConfirmBatal" class="btn" type="button">Batal</button>
+        <button id="btnConfirmOk" class="btn btn-primary" type="button">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Panduan Pasang iOS -->
+  <div id="iosOverlay" class="overlay" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 class="modal-title">Pasang di iPhone / iPad</h2>
+        <button id="btnTutupIos" class="btn" type="button">Tutup</button>
+      </div>
+      <div class="modal-body" style="font-size:14px; color:var(--text-muted);">
+        <p style="margin-top:0;">1. Ketuk ikon <strong>Bagikan (Share)</strong> di bilah Safari.</p>
+        <p style="margin-bottom:0;">2. Pilih <strong>Tambahkan ke Layar Utama (Add to Home Screen)</strong> lalu ketuk <strong>Tambah</strong>.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // KONSTANTA API GOOGLE APPS SCRIPT (WAJIB DIISI URL DEPLOYMENT /exec)
+      // =========================================================================
+      const API = 'https://script.google.com/macros/s/GANTI_DENGAN_ID_DEPLOYMENT_ANDA/exec';
+
+      const CACHE_KEY = 'db_karyawan_cache_v1';
+      const API_OVERRIDE_KEY = 'db_karyawan_api_override';
+
+      var state = {
+        employees: [],
+        filtered: [],
+        selected: null,
+        editMode: false,
+        editingOriginalId: '',
+        editingRowIndex: 0,
+        deferredPrompt: null,
+        confirmCallback: null
+      };
+
+      function getApiUrl() {
+        var saved = localStorage.getItem(API_OVERRIDE_KEY);
+        return (saved && saved.trim()) ? saved.trim() : API;
+      }
+
+      function isApiConfigured() {
+        var url = getApiUrl();
+        return url && url.indexOf('GANTI_DENGAN_ID_DEPLOYMENT_ANDA') === -1 && url.indexOf('/exec') !== -1;
+      }
+
+      function $(id) {
+        return document.getElementById(id);
+      }
+
+      function showToast(pesan) {
+        var el = $('toast');
+        el.textContent = pesan;
+        el.classList.add('show');
+        clearTimeout(el._timer);
+        el._timer = setTimeout(function () {
+          el.classList.remove('show');
+        }, 3200);
+      }
+
+      function setError(pesan) {
+        var el = $('errorBanner');
+        if (!pesan) {
+          el.classList.remove('show');
+          el.textContent = '';
+        } else {
+          el.textContent = pesan;
+          el.classList.add('show');
+        }
+      }
+
+      function parseRupiah(val) {
+        if (!val) return 0;
+        var digits = String(val).replace(/[^0-9]/g, '');
+        return digits ? parseInt(digits, 10) : 0;
+      }
+
+      function formatRupiah(num) {
+        return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+      }
+
+      function getInitials(nama) {
+        var parts = String(nama || '?').trim().split(/\s+/);
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+      }
+
+      function drivePhotoUrl(rawUrl) {
+        if (!rawUrl) return '';
+        var s = String(rawUrl).trim();
+        var m1 = s.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+        if (m1 && m1[1]) return 'https://drive.google.com/thumbnail?id=' + m1[1] + '&sz=w300';
+        var m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        if (m2 && m2[1]) return 'https://drive.google.com/thumbnail?id=' + m2[1] + '&sz=w300';
+        return s;
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // Panggil Google Apps Script via fetch POST Content-Type: text/plain (tanpa preflight CORS)
+      async function callApi(action, payload) {
+        var url = getApiUrl();
+        if (!isApiConfigured()) {
+          throw new Error('URL Web App Apps Script (/exec) belum dikonfigurasi.');
+        }
+        var bodyObj = Object.assign({ action: action }, payload || {});
+        var res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(bodyObj)
+        });
+        if (!res.ok) {
+          throw new Error('Gagal terhubung ke server (HTTP ' + res.status + ').');
+        }
+        var json = await res.json();
+        if (!json.ok) {
+          throw new Error(json.pesan || 'Operasi gagal diproses oleh Apps Script.');
+        }
+        return json;
+      }
+
+      function populateFilters() {
+        var divisiSet = {};
+        var golSet = {};
+        var statusSet = {};
+        state.employees.forEach(function (emp) {
+          if (emp.DIVISI) divisiSet[emp.DIVISI] = true;
+          if (emp.GOL) golSet[emp.GOL] = true;
+          if (emp['STATUS KARYAWAN']) statusSet[emp['STATUS KARYAWAN']] = true;
+        });
+
+        fillSelect($('filterDivisi'), 'Semua Divisi', Object.keys(divisiSet).sort());
+        fillSelect($('filterGol'), 'Semua Golongan', Object.keys(golSet).sort());
+        fillSelect($('filterStatus'), 'Semua Status', Object.keys(statusSet).sort());
+      }
+
+      function fillSelect(sel, defaultLabel, items) {
+        var prev = sel.value;
+        sel.innerHTML = '<option value="">' + escapeHtml(defaultLabel) + '</option>';
+        items.forEach(function (val) {
+          var opt = document.createElement('option');
+          opt.value = val;
+          opt.textContent = val;
+          sel.appendChild(opt);
+        });
+        if (items.indexOf(prev) !== -1) sel.value = prev;
+      }
+
+      function applyFilters() {
+        var q = $('inputCari').value.trim().toLowerCase();
+        var div = $('filterDivisi').value;
+        var gol = $('filterGol').value;
+        var st = $('filterStatus').value;
+
+        state.filtered = state.employees.filter(function (emp) {
+          if (div && emp.DIVISI !== div) return false;
+          if (gol && String(emp.GOL) !== gol) return false;
+          if (st && emp['STATUS KARYAWAN'] !== st) return false;
+          if (q) {
+            var hay = [
+              emp.NAMA,
+              emp.USER_ID_KARYAWAN,
+              emp.JABATAN,
+              emp.DIVISI,
+              emp.KEAHLIAN,
+              emp.EMAIL,
+              emp['NO HP']
+            ].join(' ').toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+          }
+          return true;
+        });
+
+        renderKPI();
+        renderList();
+      }
+
+      function renderKPI() {
+        var total = state.employees.length;
+        var shown = state.filtered.length;
+        var aktif = state.filtered.filter(function (e) {
+          return String(e['STATUS KARYAWAN'] || '').toUpperCase() === 'AKTIF';
+        }).length;
+        var pimpinan = state.filtered.filter(function (e) {
+          var j = String(e.JABATAN || '').toUpperCase();
+          return j.indexOf('MANAGER') !== -1 || j.indexOf('LEADER') !== -1;
+        }).length;
+        var totalGaji = state.filtered.reduce(function (acc, e) {
+          return acc + parseRupiah(e['GAJI DASAR']);
+        }, 0);
+
+        $('kpiTotal').textContent = String(total);
+        $('kpiFiltered').textContent = 'Menampilkan ' + shown + ' karyawan';
+        $('kpiAktif').textContent = String(aktif);
+        $('kpiPimpinan').textContent = String(pimpinan);
+        $('kpiGaji').textContent = formatRupiah(totalGaji);
+      }
+
+      function buildAvatarHtml(emp, cls) {
+        var url = drivePhotoUrl(emp.linkfoto);
+        var initials = escapeHtml(getInitials(emp.NAMA));
+        if (!url) {
+          return '<div class="avatar ' + (cls || '') + '">' + initials + '</div>';
+        }
+        return '<div class="avatar ' + (cls || '') + '">' +
+          '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(emp.NAMA) + '" referrerpolicy="no-referrer" ' +
+          'onerror="this.style.display=\'none\';this.parentNode.textContent=\'' + initials + '\';" />' +
+          '</div>';
+      }
+
+      function renderList() {
+        var tbody = $('tableBody');
+        var mobile = $('mobileList');
+        var empty = $('emptyBox');
+
+        if (state.filtered.length === 0) {
+          tbody.innerHTML = '';
+          mobile.innerHTML = '';
+          empty.style.display = 'block';
+          return;
+        }
+        empty.style.display = 'none';
+
+        var rowsHtml = '';
+        var cardsHtml = '';
+
+        state.filtered.forEach(function (emp, idx) {
+          var status = String(emp['STATUS KARYAWAN'] || 'AKTIF');
+          var statusCls = status.toUpperCase() === 'AKTIF' ? 'status-aktif' : 'status-non';
+          var gajiSaatIni = emp['GAJI SAAT INI'] || emp['GAJI DASAR'] || '-';
+
+          rowsHtml += '<tr data-idx="' + idx + '">' +
+            '<td class="mono">' + escapeHtml(emp.NO || (idx + 1)) + '</td>' +
+            '<td><div class="emp-cell">' + buildAvatarHtml(emp) +
+              '<div><div class="emp-name">' + escapeHtml(emp.NAMA) + '</div>' +
+              '<div class="emp-meta mono">' + escapeHtml(emp.USER_ID_KARYAWAN || '-') + ' · ' + escapeHtml(emp['NO HP'] || '-') + '</div></div>' +
+            '</div></td>' +
+            '<td><div style="font-weight:500;">' + escapeHtml(emp.JABATAN || '-') + '</div>' +
+            '<div class="emp-meta">' + escapeHtml(emp.DIVISI || '-') + '</div></td>' +
+            '<td class="mono">' + escapeHtml(emp.GOL || '-') + '</td>' +
+            '<td>' + escapeHtml(emp['LAMA BEKERJA HINGGA KINI'] || '-') + '</td>' +
+            '<td class="num-col mono">' + escapeHtml(emp['GAJI DASAR'] || '-') + '</td>' +
+            '<td class="num-col mono">' + escapeHtml(gajiSaatIni) + '</td>' +
+            '<td><span class="status-text ' + statusCls + '">' + escapeHtml(status) + '</span></td>' +
+          '</tr>';
+
+          cardsHtml += '<div class="mobile-card" data-idx="' + idx + '">' +
+            '<div class="emp-cell" style="min-width:0;">' + buildAvatarHtml(emp) +
+              '<div style="min-width:0;">' +
+                '<div class="emp-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(emp.NAMA) + '</div>' +
+                '<div class="emp-meta">' + escapeHtml(emp.JABATAN || '-') + ' · ' + escapeHtml(emp.DIVISI || '-') + '</div>' +
+                '<div class="emp-meta mono">' + escapeHtml(emp.USER_ID_KARYAWAN || '-') + ' · ' + escapeHtml(emp['GAJI DASAR'] || '-') + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<span class="status-text ' + statusCls + '">' + escapeHtml(status) + '</span>' +
+          '</div>';
+        });
+
+        tbody.innerHTML = rowsHtml;
+        mobile.innerHTML = cardsHtml;
+      }
+
+      function openDetail(emp) {
+        state.selected = emp;
+        $('detailTitle').textContent = emp.NAMA || 'Detail Karyawan';
+
+        var fields = [
+          ['Identitas & Kepegawaian', [
+            ['No. Urut', emp.NO],
+            ['User ID Karyawan', emp.USER_ID_KARYAWAN],
+            ['ID Fingerspot IO', emp['ID FINGERSPOT IO']],
+            ['No. KTP', emp['NO.KTP']],
+            ['Jenis Kelamin', emp['JENIS KELAMIN']],
+            ['Tempat, Tanggal Lahir', [emp['KOTA KELAHIRAN'], emp['TGL LAHIR']].filter(Boolean).join(', ')],
+            ['Usia Sekarang', emp['USIA SEKARANG']],
+            ['Status Pernikahan', emp['STATUS PERNIKAHAN']],
+            ['Pendidikan', emp.PENDIDIKAN + (emp['JENJANG PENDIDIKAN'] ? ' (' + emp['JENJANG PENDIDIKAN'] + ')' : '')],
+            ['Alamat', emp.ALAMAT],
+            ['Atasan Langsung', emp['ATASAN LANGSUNG']],
+            ['Keahlian', emp.KEAHLIAN]
+          ]],
+          ['Kontak & Masa Kerja', [
+            ['No. HP / WhatsApp', emp['NO HP']],
+            ['Email', emp.EMAIL],
+            ['Tanggal Mulai Kerja', emp['TGL MULAI KERJA']],
+            ['Akhir Kontrak / Daftar BPJS', emp['TGL AKHIR KONTRAK KERJA / PENDAFTARAN BPJS']],
+            ['Tanggal Resign', emp.TANGGAL_RESIGN],
+            ['Lama Bekerja', emp['LAMA BEKERJA HINGGA KINI']],
+            ['Bobot Lama Kerja', emp['BOBOT LAMA KERJA']]
+          ]],
+          ['Penggajian & Tunjangan', [
+            ['Gaji Dasar', emp['GAJI DASAR']],
+            ['Gaji Harian', emp['BESAR GAJI HARIAN']],
+            ['Gaji Saat Ini', emp['GAJI SAAT INI']],
+            ['THR', emp.THR],
+            ['Status Tunjangan BBM', emp['STATUS TUNJANGAN BBM']],
+            ['Tunjangan BBM', emp['TUNJANGAN BBM']],
+            ['Tunjangan Makan', emp['TUNJANGAN MAKAN']],
+            ['Besaran TPD', emp['BESARAN TPD (TUNJANGAN PERJALANAN DINAS)']],
+            ['UMR Kab. Malang', emp['UMR KABUPATEN MALANG']],
+            ['Simulasi Realisasi 75%', emp['SIMULASI REALISASI SALARY 75%']],
+            ['Simulasi Tunjangan', emp['SIMULASI TUNJANGAN']]
+          ]],
+          ['BPJS TK, Karir & Catatan', [
+            ['CV BPJS TK', emp['CV BPJS TK']],
+            ['Nomor BPJS', emp['NOMOR BPJS']],
+            ['Tgl Daftar BPJS TK', emp['TGL PENDAFTARAN BPJS TK']],
+            ['Riwayat Karir', emp['RIWAYAT KARIR']],
+            ['Catatan Sikap', emp['CATATAN SIKAP']],
+            ['Riwayat Kesehatan', emp['RIWAYAT KESEHATAN']],
+            ['Status Umroh', emp['STATUS UMROH']]
+          ]]
+        ];
+
+        var html = '<div class="detail-hero">' +
+          buildAvatarHtml(emp, 'detail-avatar') +
+          '<div style="flex:1;min-width:200px;">' +
+            '<div style="font-size:18px;font-weight:700;">' + escapeHtml(emp.NAMA) + '</div>' +
+            '<div style="color:var(--text-muted);font-size:13px;">' + escapeHtml(emp.JABATAN || '-') + ' · ' + escapeHtml(emp.DIVISI || '-') + '</div>' +
+            '<div class="emp-meta mono" style="margin-top:4px;">ID: ' + escapeHtml(emp.USER_ID_KARYAWAN || '-') + ' · Golongan ' + escapeHtml(emp.GOL || '-') + ' · ' + escapeHtml(emp['STATUS KARYAWAN'] || '-') + '</div>' +
+          '</div>' +
+        '</div>';
+
+        fields.forEach(function (sec) {
+          html += '<div class="section-title">' + escapeHtml(sec[0]) + '</div><div class="detail-grid">';
+          sec[1].forEach(function (pair) {
+            html += '<div>' +
+              '<div class="detail-item-label">' + escapeHtml(pair[0]) + '</div>' +
+              '<div class="detail-item-val">' + escapeHtml(pair[1] || '-') + '</div>' +
+            '</div>';
+          });
+          html += '</div>';
+        });
+
+        $('detailBody').innerHTML = html;
+        $('detailOverlay').classList.add('open');
+      }
+
+      function closeDetail() {
+        $('detailOverlay').classList.remove('open');
+      }
+
+      function openForm(emp) {
+        var form = $('empForm');
+        form.reset();
+        state.editMode = Boolean(emp);
+        state.editingOriginalId = emp ? String(emp.USER_ID_KARYAWAN || '') : '';
+        state.editingRowIndex = emp ? Number(emp._rowIndex || 0) : 0;
+        $('formTitle').textContent = emp ? ('Edit Karyawan: ' + emp.NAMA) : 'Tambah Karyawan Baru';
+
+        var els = form.elements;
+        for (var i = 0; i < els.length; i++) {
+          var el = els[i];
+          if (el.name && emp && emp[el.name] !== undefined) {
+            el.value = emp[el.name];
+          }
+        }
+        $('formOverlay').classList.add('open');
+      }
+
+      function closeForm() {
+        $('formOverlay').classList.remove('open');
+      }
+
+      function askConfirm(judul, pesan, isDanger, onConfirm) {
+        $('confirmTitle').textContent = judul;
+        $('confirmMsg').textContent = pesan;
+        var okBtn = $('btnConfirmOk');
+        okBtn.className = isDanger ? 'btn btn-danger' : 'btn btn-primary';
+        okBtn.textContent = isDanger ? 'Ya, Hapus Data' : 'Ya, Simpan Perubahan';
+        state.confirmCallback = onConfirm;
+        $('confirmOverlay').classList.add('open');
+      }
+
+      function closeConfirm() {
+        $('confirmOverlay').classList.remove('open');
+        state.confirmCallback = null;
+      }
+
+      async function loadEmployees() {
+        setError('');
+        $('apiBanner').classList.toggle('show', !isApiConfigured());
+
+        if (!isApiConfigured()) {
+          var cachedOnly = localStorage.getItem(CACHE_KEY);
+          if (cachedOnly) {
+            try {
+              state.employees = JSON.parse(cachedOnly);
+              populateFilters();
+              applyFilters();
+              return;
+            } catch (e) {}
+          }
+          state.employees = [];
+          populateFilters();
+          applyFilters();
+          return;
+        }
+
+        $('btnSync').disabled = true;
+        $('btnSync').textContent = 'Menyinkronkan...';
+        try {
+          var res = await callApi('list');
+          state.employees = Array.isArray(res.data) ? res.data : [];
+          localStorage.setItem(CACHE_KEY, JSON.stringify(state.employees));
+          populateFilters();
+          applyFilters();
+          showToast('Data berhasil disinkronkan (' + state.employees.length + ' karyawan).');
+        } catch (err) {
+          setError(err.message);
+          var cached = localStorage.getItem(CACHE_KEY);
+          if (cached) {
+            try {
+              state.employees = JSON.parse(cached);
+              populateFilters();
+              applyFilters();
+            } catch (e) {}
+          }
+        } finally {
+          $('btnSync').disabled = false;
+          $('btnSync').textContent = 'Muat Ulang';
+        }
+      }
+
+      // Event Listeners
+      $('inputCari').addEventListener('input', applyFilters);
+      $('filterDivisi').addEventListener('change', applyFilters);
+      $('filterGol').addEventListener('change', applyFilters);
+      $('filterStatus').addEventListener('change', applyFilters);
+
+      function resetFilters() {
+        $('inputCari').value = '';
+        $('filterDivisi').value = '';
+        $('filterGol').value = '';
+        $('filterStatus').value = '';
+        applyFilters();
+      }
+      $('btnResetFilter').addEventListener('click', resetFilters);
+      $('btnResetKosong').addEventListener('click', resetFilters);
+
+      $('tableBody').addEventListener('click', function (e) {
+        var tr = e.target.closest('tr[data-idx]');
+        if (!tr) return;
+        var item = state.filtered[Number(tr.getAttribute('data-idx'))];
+        if (item) openDetail(item);
+      });
+
+      $('mobileList').addEventListener('click', function (e) {
+        var card = e.target.closest('.mobile-card[data-idx]');
+        if (!card) return;
+        var item = state.filtered[Number(card.getAttribute('data-idx'))];
+        if (item) openDetail(item);
+      });
+
+      $('btnTutupDetail').addEventListener('click', closeDetail);
+      $('btnEditDetail').addEventListener('click', function () {
+        if (!state.selected) return;
+        closeDetail();
+        openForm(state.selected);
+      });
+
+      $('btnHapusDetail').addEventListener('click', function () {
+        if (!state.selected) return;
+        var emp = state.selected;
+        askConfirm(
+          'Hapus Data Karyawan',
+          'Apakah Anda yakin ingin menghapus "' + emp.NAMA + '" (' + (emp.USER_ID_KARYAWAN || 'tanpa ID') + ') dari Spreadsheet Induk? Tindakan ini tidak dapat dibatalkan.',
+          true,
+          async function () {
+            try {
+              await callApi('delete', {
+                id: emp.USER_ID_KARYAWAN,
+                _rowIndex: emp._rowIndex
+              });
+              closeDetail();
+              showToast('Data karyawan berhasil dihapus.');
+              await loadEmployees();
+            } catch (err) {
+              setError(err.message);
+            }
+          }
+        );
+      });
+
+      $('btnTambah').addEventListener('click', function () { openForm(null); });
+      $('btnTutupForm').addEventListener('click', closeForm);
+      $('btnBatalForm').addEventListener('click', closeForm);
+
+      $('empForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var data = {};
+        var els = e.target.elements;
+        for (var i = 0; i < els.length; i++) {
+          if (els[i].name) data[els[i].name] = els[i].value.trim();
+        }
+        if (!data.NAMA) {
+          showToast('Nama lengkap wajib diisi.');
+          return;
+        }
+
+        var pesanKonfirmasi = state.editMode
+          ? 'Simpan perubahan data untuk "' + data.NAMA + '" ke Google Sheets Induk?'
+          : 'Tambahkan karyawan baru "' + data.NAMA + '" ke Google Sheets Induk?';
+
+        askConfirm('Konfirmasi Penyimpanan', pesanKonfirmasi, false, async function () {
+          try {
+            if (state.editMode) {
+              await callApi('update', {
+                id: state.editingOriginalId,
+                _rowIndex: state.editingRowIndex,
+                data: data
+              });
+              showToast('Perubahan data berhasil disimpan.');
+            } else {
+              await callApi('create', { data: data });
+              showToast('Karyawan baru berhasil ditambahkan.');
+            }
+            closeForm();
+            await loadEmployees();
+          } catch (err) {
+            setError(err.message);
+          }
+        });
+      });
+
+      $('btnConfirmBatal').addEventListener('click', closeConfirm);
+      $('btnConfirmOk').addEventListener('click', async function () {
+        var cb = state.confirmCallback;
+        closeConfirm();
+        if (cb) await cb();
+      });
+
+      $('btnSync').addEventListener('click', loadEmployees);
+
+      function openApiModal() {
+        $('inputApiUrl').value = isApiConfigured() ? getApiUrl() : '';
+        $('apiOverlay').classList.add('open');
+      }
+      $('btnSetupUrl').addEventListener('click', openApiModal);
+      $('btnBukaApiDariBanner').addEventListener('click', openApiModal);
+      $('btnTutupApi').addEventListener('click', function () {
+        $('apiOverlay').classList.remove('open');
+      });
+      $('btnResetApi').addEventListener('click', function () {
+        localStorage.removeItem(API_OVERRIDE_KEY);
+        $('apiOverlay').classList.remove('open');
+        loadEmployees();
+      });
+      $('btnSimpanApi').addEventListener('click', function () {
+        var val = $('inputApiUrl').value.trim();
+        if (!val || val.indexOf('/exec') === -1) {
+          showToast('Masukkan URL Apps Script yang valid (berakhiran /exec).');
+          return;
+        }
+        localStorage.setItem(API_OVERRIDE_KEY, val);
+        $('apiOverlay').classList.remove('open');
+        loadEmployees();
+      });
+
+      // Status Luring / Daring
+      function updateOnlineState() {
+        $('offlineBanner').classList.toggle('show', !navigator.onLine);
+      }
+      window.addEventListener('online', updateOnlineState);
+      window.addEventListener('offline', updateOnlineState);
+      updateOnlineState();
+
+      // PWA Install Prompt
+      var isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      var isIos = /iphone|ipad|ipod/.test(navigator.userAgent.toLowerCase());
+
+      if (!isStandalone && isIos) {
+        $('btnInstall').style.display = 'inline-flex';
+      }
+
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        state.deferredPrompt = e;
+        if (!isStandalone) $('btnInstall').style.display = 'inline-flex';
+      });
+
+      $('btnInstall').addEventListener('click', async function () {
+        if (state.deferredPrompt) {
+          state.deferredPrompt.prompt();
+          var choice = await state.deferredPrompt.userChoice;
+          if (choice.outcome === 'accepted') {
+            $('btnInstall').style.display = 'none';
+          }
+          state.deferredPrompt = null;
+        } else if (isIos) {
+          $('iosOverlay').classList.add('open');
+        }
+      });
+
+      $('btnTutupIos').addEventListener('click', function () {
+        $('iosOverlay').classList.remove('open');
+      });
+
+      window.addEventListener('appinstalled', function () {
+        $('btnInstall').style.display = 'none';
+        showToast('Aplikasi Database Karyawan berhasil dipasang.');
+      });
+
+      // Registrasi Service Worker
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('./sw.js').catch(function () {});
+        });
+      }
+
+      loadEmployees();
+    })();
+  </script>
+</body>
+</html>
