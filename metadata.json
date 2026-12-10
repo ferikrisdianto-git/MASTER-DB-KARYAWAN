@@ -1,6 +1,0 @@
-{
-  "name": "Database Karyawan",
-  "description": "Aplikasi web PWA Database Karyawan terintegrasi Google Sheets dan Google Drive, dilengkapi paket siap deploy untuk GitHub Pages dan Google Apps Script.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
